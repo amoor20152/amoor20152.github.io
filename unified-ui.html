@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>النماذج الثلاثة</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, Tahoma, sans-serif; background: #f3f5f8; height: 100vh; display: flex; flex-direction: column; }
+    .bar { display: flex; gap: 8px; padding: 8px 12px; background: #fff; border-bottom: 1px solid #d8e0e8; }
+    .btn { padding: 7px 14px; border: 1px solid #d8e0e8; background: #fff; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .btn.active { background: #0f4c81; color: #fff; border-color: #0f4c81; }
+    iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <button class="btn active" data-src="./بيان_المتدربين_الكامل-v2_4.html" data-section="trainees">بيان المتدربين</button>
+    <button class="btn" data-src="./تقرير_بيان_السفريات_الكامل-v9.html" data-section="travel">بيان السفريات والمهام</button>
+    <button class="btn" data-src="./نموذج_المشاريع_البحثية.html" data-section="research">المشاريع البحثية</button>
+  </div>
+  <iframe id="view-frame" src="./بيان_المتدربين_الكامل-v2_4.html"></iframe>
+
+  <script>
+    const frame = document.getElementById("view-frame");
+    const buttons = Array.from(document.querySelectorAll(".btn"));
+
+    function selectSection(section) {
+      const btn = buttons.find((b) => b.dataset.section === section) || buttons[0];
+      buttons.forEach((b) => b.classList.toggle("active", b === btn));
+      if (frame.getAttribute("src") !== btn.dataset.src) {
+        frame.setAttribute("src", btn.dataset.src);
+      }
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => selectSection(btn.dataset.section));
+    });
+
+    window.addEventListener("message", (event) => {
+      const msg = event.data || {};
+      if (msg.type === "FIREBASE_SYNC_STATE") {
+        if (msg.activeSection) selectSection(msg.activeSection);
+        try {
+          ["trainees", "travel", "research"].forEach((col) => {
+            localStorage.setItem(`cache_${col}`, JSON.stringify((msg.data && msg.data[col]) || []));
+          });
+        } catch (_) {}
+        if (frame.contentWindow) {
+          frame.contentWindow.postMessage(msg, "*");
+        }
+      }
+    });
+
+    window.cloudUpsertRecord = (colName, record) => {
+      window.parent.postMessage({ type: "UPSERT_RECORD", colName, record }, "*");
+    };
+    window.cloudDeleteRecord = (colName, id) => {
+      window.parent.postMessage({ type: "DELETE_RECORD", colName, id }, "*");
+    };
+  </script>
+</body>
+</html>

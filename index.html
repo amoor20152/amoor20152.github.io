@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>النظام الموحد — الإدارة العامة</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --text: #16202a;
+      --muted: #5c6b7a;
+      --primary: #0f4c81;
+      --border: #d8e0e8;
+      --ok: #157347;
+      --warn: #9a6700;
+      --danger: #b42318;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    #auth-screen {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 10px 30px rgba(15, 76, 129, 0.08);
+    }
+    .auth-card h1 { margin: 0 0 6px; font-size: 20px; }
+    .auth-card p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+    .field input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .btn {
+      width: 100%;
+      padding: 11px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-sm {
+      width: auto;
+      padding: 7px 12px;
+      font-size: 13px;
+    }
+    .btn-outline {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    #auth-error {
+      margin-top: 12px;
+      color: var(--danger);
+      font-size: 13px;
+      min-height: 18px;
+    }
+    #app-shell { display: none; height: 100vh; flex-direction: column; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #eef4fa;
+      color: var(--primary);
+    }
+    .status-ok { color: var(--ok); }
+    .status-warn { color: var(--warn); }
+    .tabs { display: flex; gap: 6px; }
+    .tab-btn {
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .frame-wrap { flex: 1; position: relative; }
+    iframe { width: 100%; height: 100%; border: 0; display: block; }
+  </style>
+</head>
+<body>
+  <section id="auth-screen">
+    <form class="auth-card" id="login-form">
+      <h1>تسجيل الدخول — الإدارة العامة</h1>
+      <p>أدخل حسابك المعتمد للوصول إلى البيانات المتزامنة (trainees / travel / research).</p>
+      <div class="field">
+        <label for="email">البريد الإلكتروني</label>
+        <input id="email" type="email" required autocomplete="username" />
+      </div>
+      <div class="field">
+        <label for="password">كلمة المرور</label>
+        <input id="password" type="password" required autocomplete="current-password" />
+      </div>
+      <button class="btn" type="submit" id="login-btn">دخول</button>
+      <div id="auth-error"></div>
+    </form>
+  </section>
+
+  <section id="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span>النظام الموحد</span>
+        <span class="badge" id="role-badge">جاري التحقق...</span>
+        <span id="sync-status" class="status-warn">جاري المزامنة...</span>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" data-section="trainees">بيان المتدربين</button>
+        <button class="tab-btn" data-section="travel">السفريات والمهام</button>
+        <button class="tab-btn" data-section="research">الأبحاث</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span id="user-email" style="font-size:13px;color:var(--muted);"></span>
+        <button class="btn btn-sm btn-outline" id="logout-btn" type="button">خروج</button>
+      </div>
+    </header>
+    <div class="frame-wrap">
+      <!-- ضع هنا مسار أو محتوى واجهة الأقسام الثلاثة (مثلاً unified-ui.html) -->
+<iframe id="system-frame" src="./unified-ui.html" title="النظام الموحد"></iframe>
+    </div>
+  </section>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      getDoc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDg_IGhjQAgVjzGA8UrVj7upM5CnlzlyR4",
+      authDomain: "project1-f3a80.firebaseapp.com",
+      projectId: "project1-f3a80",
+      storageBucket: "project1-f3a80.firebasestorage.app",
+      messagingSenderId: "585930580273",
+      appId: "1:585930580273:web:46f9846b9b921c48ded010",
+      measurementId: "G-SGSDZ11ELC"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const COLLECTIONS = ["trainees", "travel", "research"];
+    const state = {
+      user: null,
+      role: "viewer",
+      activeSection: "trainees",
+      data: { trainees: [], travel: [], research: [] },
+      unsubs: []
+    };
+
+    const authScreen = document.getElementById("auth-screen");
+    const appShell = document.getElementById("app-shell");
+    const loginForm = document.getElementById("login-form");
+    const authError = document.getElementById("auth-error");
+    const roleBadge = document.getElementById("role-badge");
+    const syncStatus = document.getElementById("sync-status");
+    const userEmailEl = document.getElementById("user-email");
+    const frame = document.getElementById("system-frame");
+
+    function setSyncStatus(text, ok = true) {
+      syncStatus.textContent = text;
+      syncStatus.className = ok ? "status-ok" : "status-warn";
+    }
+
+    function pushStateToFrame() {
+      if (!frame.contentWindow) return;
+      frame.contentWindow.postMessage({
+        type: "FIREBASE_SYNC_STATE",
+        role: state.role,
+        activeSection: state.activeSection,
+        data: state.data
+      }, "*");
+    }
+
+    function startListeners() {
+      stopListeners();
+      COLLECTIONS.forEach((colName) => {
+        const unsub = onSnapshot(
+          collection(db, colName),
+          (snap) => {
+            state.data[colName] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            localStorage.setItem(`cache_${colName}`, JSON.stringify(state.data[colName]));
+            setSyncStatus("متصل ومزامَن", true);
+            pushStateToFrame();
+          },
+          (err) => {
+            console.error(colName, err);
+            setSyncStatus("خطأ في المزامنة", false);
+          }
+        );
+        state.unsubs.push(unsub);
+      });
+    }
+
+    function stopListeners() {
+      state.unsubs.forEach((fn) => fn());
+      state.unsubs = [];
+    }
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      authError.textContent = "";
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        authError.textContent = "تعذر تسجيل الدخول: تأكد من البريد أو كلمة المرور.";
+      }
+    });
+
+    document.getElementById("logout-btn").addEventListener("click", async () => {
+      stopListeners();
+      await signOut(auth);
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.activeSection = btn.dataset.section;
+        pushStateToFrame();
+      });
+    });
+
+    window.addEventListener("message", async (event) => {
+      const msg = event.data || {};
+      if (!state.user) return;
+
+      if (msg.type === "UPSERT_RECORD") {
+        const { colName, record } = msg;
+        if (!COLLECTIONS.includes(colName) || !record?.id) return;
+        if (state.role === "viewer") {
+          setSyncStatus("صلاحية عرض فقط (لا يمكن الحفظ)", false);
+          return;
+        }
+        await setDoc(
+          doc(db, colName, String(record.id)),
+          {
+            ...record,
+            updatedAt: serverTimestamp(),
+            updatedBy: state.user.email
+          },
+          { merge: true }
+        );
+      }
+
+      if (msg.type === "DELETE_RECORD") {
+        const { colName, id } = msg;
+        if (!COLLECTIONS.includes(colName) || !id) return;
+        if (state.role !== "admin") {
+          setSyncStatus("الحذف متاح للمشرف (admin) فقط", false);
+          return;
+        }
+        await deleteDoc(doc(db, colName, String(id)));
+      }
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        stopListeners();
+        state.user = null;
+        authScreen.style.display = "grid";
+        appShell.style.display = "none";
+        return;
+      }
+
+      state.user = user;
+      userEmailEl.textContent = user.email || "";
+
+      try {
+        const userSnap = await getDoc(doc(db, "users", user.uid));
+        state.role = userSnap.exists() && userSnap.data().role ? userSnap.data().role : "viewer";
+      } catch {
+        state.role = "viewer";
+      }
+
+      roleBadge.textContent = `الدور: ${state.role}`;
+      authScreen.style.display = "none";
+      appShell.style.display = "flex";
+      startListeners();
+    });
+  </script>
+</body>
+</html>

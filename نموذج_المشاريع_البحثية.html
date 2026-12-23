@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام إدارة وبيان المشاريع البحثية</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS (XLSX) for reading/importing Excel files -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- ExcelJS for styled, editable Excel exports -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <!-- Google Fonts: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: #f1f5f9;
+    }
+    .custom-scrollbar::-webkit-scrollbar { width: 7px; height: 7px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    @media print {
+      @page { margin: 8mm; }
+      html, body {
+        width: auto !important; min-width: 0 !important; max-width: none !important;
+        height: auto !important; overflow: visible !important; background: #fff !important;
+        margin: 0 !important; padding: 0 !important;
+        -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important;
+      }
+      body:has(#reportModal:not(.hidden)) > :not(#reportModal) { display: none !important; }
+      .no-print, #reportModal .no-print, #reportPrintArea .no-print, #reportPrintArea button { display: none !important; }
+      #reportModal:not(.hidden), #reportModal > div, #reportPrintArea, #reportPrintArea .excel-sheet-wrapper {
+        position: static !important; display: block !important; width: 100% !important;
+        max-width: none !important; height: auto !important; max-height: none !important;
+        overflow: visible !important; background: #fff !important; padding: 0 !important;
+        margin: 0 !important; box-shadow: none !important; border: none !important;
+      }
+      #reportPrintArea table { width: 100% !important; border-collapse: collapse !important; direction: rtl; table-layout: fixed !important; }
+      #reportPrintArea th, #reportPrintArea td {
+        white-space: normal !important; overflow-wrap: anywhere !important;
+        padding: 4px !important; font-size: 7.5pt !important; border: 0.75pt solid #475569 !important;
+      }
+      #reportPrintArea th { background-color: #0f172a !important; color: #fff !important; }
+    }
+
+    #reportModal.report-expanded { padding: 0 !important; }
+    #reportModal.report-expanded > div {
+      max-width: 100vw !important; width: 100vw !important; height: 100vh !important;
+      max-height: 100vh !important; margin: 0 !important; border-radius: 0 !important;
+    }
+    #reportModal.report-expanded .excel-sheet-wrapper { max-height: calc(100vh - 150px) !important; }
+    #recordsTableSection.table-expanded {
+      position: fixed !important; inset: 0 !important; z-index: 45 !important;
+      border-radius: 0 !important; margin: 0 !important; display: flex !important;
+      flex-direction: column !important; width: 100vw !important; height: 100vh !important;
+    }
+    #recordsTableSection.table-expanded #recordsTableScrollWrap {
+      flex: 1 1 auto !important; max-height: none !important; height: 100% !important;
+    }
+  </style>
+  <style id="dynamicPrintPageStyle">
+    @media print { @page { size: A4 landscape; margin: 8mm; } }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-gradient-to-l from-slate-900 via-purple-950 to-slate-900 text-white shadow-lg sticky top-0 z-30">
+    <div class="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-purple-600/30 border border-purple-400/30 p-2.5 rounded-xl">
+          <svg class="w-7 h-7 text-purple-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">نظام إدخال وبيان المشاريع البحثية</h1>
+          <p class="text-xs text-purple-200/80">نسخة مستقلة محمية البيانات • تدعم السجلات المتعددة وتصدير Excel و Word</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openReportModal()" class="inline-flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg transition shadow-sm">
+          <span>إنشاء تقرير</span>
+        </button>
+
+        <label class="cursor-pointer inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg transition shadow-sm">
+          <span>استيراد ملف Excel</span>
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="importExcel(event)" />
+        </label>
+
+        <button onclick="exportToExcel()" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg transition shadow-sm">
+          <span>تصدير Excel منسق (.xlsx)</span>
+        </button>
+
+        <button onclick="exportTableToWord()" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg transition shadow-sm">
+          <span>تصدير Word (.doc)</span>
+        </button>
+
+        <button onclick="exportBackupJson()" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 text-xs font-semibold px-3 py-2 rounded-lg transition shadow-sm">
+          <span>نسخة JSON</span>
+        </button>
+
+        <label class="cursor-pointer inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-300 text-xs font-semibold px-3 py-2 rounded-lg transition shadow-sm">
+          <span>استعادة JSON</span>
+          <input type="file" id="jsonBackupInput" accept=".json,application/json" class="hidden" onchange="importBackupJson(event)" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-5 flex-1 space-y-6">
+
+    <!-- Stats Row -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-500 font-semibold">إجمالي المشاريع البحثية</p>
+          <p id="statTotal" class="text-2xl font-extrabold text-slate-800 mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center font-bold">Σ</div>
+      </div>
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-500 font-semibold">مقبول / تمت الموافقة</p>
+          <p id="statApproved" class="text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">✓</div>
+      </div>
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-500 font-semibold">مرفوض / معتذر</p>
+          <p id="statRejected" class="text-2xl font-extrabold text-rose-600 mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center font-bold">✕</div>
+      </div>
+      <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs text-slate-500 font-semibold">قيد الدراسة / جاري التنفيذ</p>
+          <p id="statPending" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center font-bold">◔</div>
+      </div>
+    </div>
+
+    <!-- Data Entry Form Card -->
+    <section id="formSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-visible transition-all">
+      <div id="formHeaderBar" class="bg-slate-50 border-b border-slate-200 px-6 py-4 rounded-t-2xl flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-6 bg-purple-600 rounded-full"></span>
+          <div>
+            <h2 id="formTitle" class="text-base sm:text-lg font-bold text-slate-800">إضافة مشروع بحثي جديد</h2>
+            <p id="formEditHint" class="hidden text-xs font-semibold text-amber-700 mt-0.5">أنت الآن في وضع التعديل — عدّل الحقول المطلوبة ثم اضغط "حفظ التعديلات".</p>
+          </div>
+        </div>
+        <button type="button" onclick="resetForm()" class="text-xs text-slate-500 hover:text-slate-800 underline font-medium">تفريغ الحقول</button>
+      </div>
+
+      <form id="projectForm" onsubmit="handleFormSubmit(event)" class="p-6 space-y-6">
+        <input type="hidden" id="editIndex" value="-1" />
+
+        <div class="space-y-4">
+          <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
+            <span class="text-xs font-extrabold text-purple-800 bg-purple-50 border border-purple-200 px-2.5 py-0.5 rounded-md">أولاً</span>
+            <h3 class="text-sm font-bold text-slate-800">بيانات المشروع البحثي والجهة الممولة والمدة</h3>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <div class="md:col-span-6">
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">نوع المشروع البحثي</label>
+              <input type="text" id="projectType" list="projectTypesList" placeholder="مثال: مشروع بحث وتطوير / منحة دولية..."
+                class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 outline-none" />
+              <datalist id="projectTypesList">
+                <option value="مشروع بحث وتطوير (R&D)">
+                <option value="مشروع تعاقدي محلي">
+                <option value="مشروع تعاون دولي (IAEA / CRP)">
+                <option value="منحة بحثية ممولة">
+                <option value="مشروع بحثي مشترك">
+                <option value="مشروع ابتكار وتطبيق صناعي">
+              </datalist>
+            </div>
+
+            <div class="md:col-span-6">
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">رقم / كود المشروع</label>
+              <input type="text" id="projectNumber" oninput="const p = this.selectionStart; this.value = this.value.toUpperCase(); this.setSelectionRange(p, p)" placeholder="مثال: RP-2026-001 أو EGY6024"
+                class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm uppercase focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 outline-none" />
+            </div>
+
+            <div class="md:col-span-12">
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">عنوان / اسم المشروع البحثي <span class="text-rose-500">*</span></label>
+              <input type="text" id="projectTitle" required placeholder="أدخل العنوان الكامل للمشروع البحثي..."
+                class="w-full rounded-lg border border-slate-300 px-3.5 py-3 text-sm font-semibold focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 outline-none" />
+            </div>
+
+            <div class="md:col-span-6">
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">الجهة الممولة / الشريك <span class="text-rose-500">*</span></label>
+              <input type="text" id="fundingBody" required list="fundingBodiesList" placeholder="مثال: STDF / أكاديمية البحث العلمي / IAEA"
+                class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-purple-500 outline-none" />
+              <datalist id="fundingBodiesList">
+                <option value="هيئة تمويل العلوم والتكنولوجيا والابتكار (STDF)">
+                <option value="أكاديمية البحث العلمي والتكنولوجيا (ASRT)">
+                <option value="الوكالة الدولية للطاقة الذرية (IAEA)">
+                <option value="التمويل الذاتي / الهيئة">
+                <option value="الاتحاد الأوروبي (Horizon Europe)">
+              </datalist>
+            </div>
+
+            <div class="md:col-span-6">
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">الدولة / النطاق</label>
+              <input type="text" id="country" list="countriesList" placeholder="مثال: مصر / النمسا / دولي"
+                class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-purple-500 outline-none" />
+              <datalist id="countriesList">
+                <option value="مصر">
+                <option value="النمسا">
+                <option value="ألمانيا">
+                <option value="فرنسا">
+                <option value="الولايات المتحدة الأمريكية">
+                <option value="دولي / متعدد الدول">
+              </datalist>
+            <datalist id="statusList">
+              <option value="قيد الدراسة">
+              <option value="تمت الموافقة">
+              <option value="جاري التنفيذ">
+              <option value="متوقف">
+              <option value="منتهي">
+              <option value="مرفوض">
+            </datalist>
+            </div>
+
+            <div class="md:col-span-6">
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">ميزانية المشروع</label>
+              <input type="text" id="budget" placeholder="مثال: 500,000 جنيه أو 20,000 EUR"
+                class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-purple-500 outline-none" />
+            </div>
+            <div class="md:col-span-6">
+              <label class="block text-sm font-bold text-slate-700 mb-1.5">حالة المشروع</label>
+              <input type="text" id="projectStatus" list="statusList" placeholder="اختر أو اكتب الحالة..."
+                class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-purple-500 outline-none" />
+            </div>
+            <div class="md:col-span-6">
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-sm font-bold text-slate-700">تاريخ البدء <span class="text-[11px] font-normal text-slate-500">(D/M/YYYY)</span></label>
+                <button type="button" onclick="openDatePickerFor('startDate')" class="text-xs text-emerald-700 hover:text-emerald-900 font-semibold">اختيار من التقويم</button>
+              </div>
+              <div class="relative">
+                <input type="text" id="startDate" inputmode="numeric" dir="ltr" placeholder="D/M/YYYY"
+                  onblur="finalizeDateInput(this)"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-center focus:border-purple-500 outline-none" />
+                <input type="date" id="startDatePicker" onchange="applyPickerToField('startDate', this.value)" class="sr-only" />
+              </div>
+            </div>
+
+            <div class="md:col-span-6">
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-sm font-bold text-slate-700">تاريخ الانتهاء <span class="text-[11px] font-normal text-slate-500">(D/M/YYYY)</span></label>
+                <button type="button" onclick="openDatePickerFor('endDate')" class="text-xs text-emerald-700 hover:text-emerald-900 font-semibold">اختيار من التقويم</button>
+              </div>
+              <div class="relative">
+                <input type="text" id="endDate" inputmode="numeric" dir="ltr" placeholder="D/M/YYYY"
+                  onblur="finalizeDateInput(this)"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-center focus:border-purple-500 outline-none" />
+                <input type="date" id="endDatePicker" onchange="applyPickerToField('endDate', this.value)" class="sr-only" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Researchers Section -->
+        <div class="bg-purple-50/60 border border-purple-100 rounded-xl p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold text-purple-800 bg-white border border-purple-200 px-2 py-0.5 rounded-md">ثانياً</span>
+                <h3 class="text-sm font-bold text-purple-950">بيانات الباحثين / أعضاء الفريق البحثي</h3>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">تُزال الألقاب العلمية تلقائياً من اسم الباحث (د.، أ.د) لضمان توحيد البيانات.</p>
+            </div>
+            <button type="button" onclick="addResearcherBlock()" class="inline-flex items-center gap-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition shadow-sm">
+              <span>+ إضافة باحث آخر</span>
+            </button>
+          </div>
+          <div id="researchersContainer" class="space-y-4"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-slate-100">
+          <button type="button" id="cancelEditBtn" onclick="resetForm()" class="hidden px-5 py-2.5 rounded-lg border border-slate-300 text-slate-700 text-sm font-bold hover:bg-slate-50 transition">إلغاء التعديل</button>
+          <button type="submit" id="submitBtn" class="inline-flex items-center gap-2 bg-slate-900 hover:bg-purple-900 text-white text-sm font-bold px-6 py-2.5 rounded-lg transition shadow-md">
+            <span id="submitBtnText">حفظ وإضافة للسجل</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Data Table Section -->
+    <section id="recordsTableSection" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-all">
+      <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="w-2.5 h-6 bg-emerald-600 rounded-full"></span>
+          <h2 class="text-base sm:text-lg font-bold text-slate-800">سجل المشاريع البحثية المدخل</h2>
+          <span id="filteredCountBadge" class="bg-slate-100 text-slate-600 text-xs font-bold px-2.5 py-0.5 rounded-full">0 سجل</span>
+          <div class="inline-flex items-center bg-white border border-slate-300 rounded-lg overflow-hidden shadow-sm">
+            <button type="button" onclick="adjustTableZoom(-10)" class="px-2 py-1.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100">-</button>
+            <button type="button" id="tblZoomLabel" onclick="resetTableZoom()" class="px-2.5 py-1.5 text-xs font-extrabold text-emerald-800 bg-emerald-50/70 border-x border-slate-200">100%</button>
+            <button type="button" onclick="adjustTableZoom(10)" class="px-2 py-1.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100">+</button>
+          </div>
+          <button type="button" onclick="toggleTableFullView()" class="text-xs font-bold bg-slate-100 hover:bg-purple-50 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg">
+            <span id="toggleTableExpandText">تكبير الجدول (ملء الشاشة)</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div class="flex items-center bg-white border border-slate-300 rounded-lg overflow-hidden flex-1 sm:w-[24rem]">
+            <select id="searchFieldSelect" onchange="renderTable()" class="bg-slate-50 text-slate-800 font-bold text-xs py-2 px-2.5 border-l border-slate-300 outline-none">
+              <option value="all">كل الحقول</option>
+              <option value="projectType">نوع المشروع</option>
+              <option value="projectTitle">عنوان المشروع</option>
+              <option value="projectNumber">رقم المشروع</option>
+              <option value="fundingBody">الجهة الممولة</option>
+              <option value="country">الدولة</option>
+            <option value="budget">ميزانية المشروع</option>
+            <option value="status">حالة المشروع</option>
+            <option value="researcherName">اسم الباحث</option>
+              <option value="role">صفة الباحث</option>
+            <option value="workplace">جهة العمل</option>
+              <option value="notes">ملاحظات</option>
+            </select>
+            <input type="text" id="searchInput" oninput="renderTable()" placeholder="ابحث في السجلات..." class="w-full px-3 py-2 text-xs sm:text-sm outline-none" />
+          </div>
+          <button onclick="clearAllRecords()" class="text-xs text-rose-600 hover:bg-rose-50 border border-rose-200 font-bold px-3 py-2 rounded-lg transition">مسح الكل</button>
+        </div>
+      </div>
+
+      <div id="recordsTableScrollWrap" class="overflow-x-auto custom-scrollbar max-h-[75vh] min-h-[380px]">
+        <table class="w-full text-right border-collapse text-xs sm:text-sm">
+          <thead class="bg-slate-800 text-white sticky top-0 z-10">
+            <tr>
+              <th class="py-3 px-3 font-bold border-l border-slate-700 w-10 text-center">#</th>
+              <th class="py-3 px-3 font-bold border-l border-slate-700 min-w-[130px]">نوع المشروع</th>
+              <th class="py-3 px-3 font-bold border-l border-slate-700 min-w-[230px]">عنوان المشروع البحثي</th>
+              <th class="py-3 px-3 font-bold border-l border-slate-700 min-w-[105px]">تاريخ البدء</th>
+              <th class="py-3 px-3 font-bold border-l border-slate-700 min-w-[105px]">تاريخ الانتهاء</th>
+              <th class="py-3 px-3 font-bold border-l border-slate-700 min-w-[140px]">الجهة الممولة</th>
+              <th class="py-3 px-3 font-bold border-l border-slate-700 min-w-[100px]">الدولة</th>
+              <th class="py-3 px-3 font-bold border-l border-slate-700 min-w-[130px]">ميزانية المشروع</th>
+                <th class="py-3 px-3 font-bold border-l border-slate-700 min-w-[120px]">حالة المشروع</th>
+              <th class="py-3 px-3 font-bold border-l border-slate-700 min-w-[115px]">رقم المشروع</th>
+              <th class="py-3 px-3 font-bold border-l border-slate-700 min-w-[160px]">اسم الباحث</th>
+              <th class="py-3 px-3 font-bold border-l border-slate-700 min-w-[130px]">صفة الباحث</th>
+              <th class="py-3 px-3 font-bold border-l border-slate-700 min-w-[160px]">جهة العمل</th>
+              <th class="py-3 px-3 font-bold border-l border-slate-700 min-w-[150px]">ملاحظات</th>
+              <th class="py-3 px-3 font-bold text-center min-w-[150px]">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="recordsTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Quick Edit Modal -->
+  <div id="quickEditModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-2xl border border-amber-300 overflow-hidden my-4">
+      <div class="bg-amber-50 border-b border-amber-200 px-6 py-4 flex items-center justify-between">
+        <div>
+          <h3 id="quickEditTitle" class="text-base sm:text-lg font-extrabold text-amber-950">تعديل سريع للسجل</h3>
+          <p class="text-xs text-amber-800">عدّل أي حقل في السجل ثم اضغط «حفظ التعديلات»</p>
+        </div>
+        <button type="button" onclick="closeQuickEditModal()" class="text-amber-900 hover:bg-amber-100 p-2 rounded-lg">✕</button>
+      </div>
+      <form id="quickEditForm" onsubmit="saveQuickEdit(event)" class="p-6 space-y-4">
+        <input type="hidden" id="qeIndex" value="-1" />
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-4">
+            <label class="block text-xs font-bold text-slate-700 mb-1">نوع المشروع</label>
+            <input type="text" id="qeProjectType" list="projectTypesList" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none" />
+          </div>
+          <div class="md:col-span-8">
+            <label class="block text-xs font-bold text-slate-700 mb-1">عنوان المشروع <span class="text-rose-500">*</span></label>
+            <input type="text" id="qeProjectTitle" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ البدء</label>
+            <input type="text" id="qeStartDate" dir="ltr" placeholder="D/M/YYYY" onblur="finalizeDateInput(this)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-center outline-none" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ الانتهاء</label>
+            <input type="text" id="qeEndDate" dir="ltr" placeholder="D/M/YYYY" onblur="finalizeDateInput(this)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-center outline-none" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-xs font-bold text-slate-700 mb-1">الجهة الممولة</label>
+            <input type="text" id="qeFundingBody" list="fundingBodiesList" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none" />
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-xs font-bold text-slate-700 mb-1">رقم المشروع</label>
+            <input type="text" id="qeProjectNumber" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase outline-none" />
+          </div>
+          <div class="md:col-span-12">
+            <label class="block text-xs font-bold text-slate-700 mb-1">الدولة / النطاق</label>
+            <input type="text" id="qeCountry" list="countriesList" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none" />
+          </div>
+          <div class="md:col-span-6">
+            <label class="block text-xs font-bold text-slate-700 mb-1">ميزانية المشروع</label>
+            <input type="text" id="qeBudget" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none" />
+          </div>
+            <div class="md:col-span-6">
+              <label class="block text-xs font-bold text-slate-700 mb-1">حالة المشروع</label>
+              <input type="text" id="qeStatus" list="statusList" placeholder="اختر أو اكتب الحالة..."
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 outline-none" />
+            </div>
+          <div class="md:col-span-6">
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسم الباحث <span class="text-rose-500">*</span></label>
+            <input type="text" id="qeResearcherName" required oninput="stripTitleInput(this)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none" />
+          </div>
+          <div class="md:col-span-6">
+            <label class="block text-xs font-bold text-slate-700 mb-1">صفة الباحث</label>
+            <select id="qeRole" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none"><option value="">— اختر —</option><option value="الباحث الرئيسي">الباحث الرئيسي</option><option value="عضو الفريق البحثي">عضو الفريق البحثي</option></select>
+          </div>
+          <div class="md:col-span-6">
+            <label class="block text-xs font-bold text-slate-700 mb-1">جهة العمل</label>
+            <input type="text" id="qeWorkplace" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none" />
+          </div>
+          <div class="md:col-span-12">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <label class="text-xs font-bold text-slate-700">ملاحظات</label>
+              <div class="flex flex-wrap gap-1">
+                <button type="button" onclick="document.getElementById('qeNotes').value='تمت الموافقة'" class="text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-semibold">تمت الموافقة</button>
+                <button type="button" onclick="document.getElementById('qeNotes').value='قيد الدراسة والمراجعة'" class="text-[11px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded font-semibold">قيد الدراسة</button>
+                <button type="button" onclick="document.getElementById('qeNotes').value='مرفوض'" class="text-[11px] bg-rose-50 text-rose-700 px-2 py-0.5 rounded font-semibold">مرفوض</button>
+              </div>
+            </div>
+            <input type="text" id="qeNotes" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-3 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeQuickEditModal()" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-bold">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">حفظ التعديلات</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Report Modal -->
+  <div id="reportModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm overflow-y-auto p-1 sm:p-2">
+    <div class="w-full max-w-[98vw] mx-auto bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-1 flex flex-col max-h-[96vh]">
+      <div class="bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold">إعداد وطباعة تقرير المشاريع البحثية</h2>
+          <p class="text-xs text-slate-300">تصفية السجلات وتوليد ملخص إحصائي وتقرير تفصيلي جاهز للطباعة</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="toggleReportFullView()" class="text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white px-3 py-2 rounded-lg">ملء الشاشة</button>
+          <button onclick="closeReportModal()" class="text-slate-300 hover:text-white bg-slate-800 px-3 py-2 rounded-lg">✕</button>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 border-b border-slate-200 p-4 space-y-3 no-print">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">عنوان التقرير</label>
+            <input type="text" id="repTitleInput" oninput="generateReportContent()" value="تقرير بيان المشاريع البحثية" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs sm:text-sm outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-purple-800 mb-1">فلتر رقم المشروع</label>
+            <input type="text" id="repFilterProject" oninput="generateReportContent()" placeholder="اكتب رقم المشروع..." class="w-full rounded-lg border border-purple-300 px-3 py-1.5 text-xs sm:text-sm outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-purple-800 mb-1">فلتر اسم الباحث</label>
+            <input type="text" id="repFilterResearcher" oninput="generateReportContent()" placeholder="اكتب اسم الباحث..." class="w-full rounded-lg border border-purple-300 px-3 py-1.5 text-xs sm:text-sm outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">حالة المشروع</label>
+            <select id="repFilterStatus" onchange="generateReportContent()" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs sm:text-sm bg-white outline-none">
+              <option value="">الكل</option>
+              <option value="approved">تمت الموافقة</option>
+              <option value="rejected">مرفوض / معتذر</option>
+              <option value="pending">قيد الدراسة / جاري</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="togglePrintOrientation()" id="orientationToggleBtn" class="text-xs font-bold bg-white border border-slate-300 px-3 py-1.5 rounded-lg">اتجاه الطباعة: أفقي (Landscape)</button>
+            <button type="button" onclick="window.print()" class="text-xs font-bold bg-slate-900 text-white px-4 py-1.5 rounded-lg">طباعة / حفظ PDF</button>
+            <button type="button" onclick="exportToExcel(lastReportList)" class="text-xs font-bold bg-emerald-600 text-white px-3.5 py-1.5 rounded-lg">تصدير Excel</button>
+          </div>
+          <button type="button" onclick="closeReportModal()" class="text-xs font-bold bg-slate-200 text-slate-800 px-3.5 py-1.5 rounded-lg">إغلاق</button>
+        </div>
+      </div>
+
+      <div id="reportPrintArea" class="p-4 bg-white flex-1 overflow-auto custom-scrollbar"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 left-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-slate-900 text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5">
+    <span id="toastIcon" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+    <span id="toastMsg">تم الحفظ بنجاح</span>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'research_projects_records_v1';
+    const DIRECTORY_KEY = 'research_researchers_directory_v1';
+    const HEADERS = [
+      'نوع المشروع', 'عنوان المشروع البحثي', 'تاريخ البدء', 'تاريخ الانتهاء',
+      'الجهة الممولة', 'الدولة', 'ميزانية المشروع', 'حالة المشروع', 'رقم المشروع', 'اسم الباحث', 'صفة الباحث', 'جهة العمل',
+      'ملاحظات'
+    ];
+
+    let records = [];
+    let researchersDirectory = {};
+    let printOrientation = 'landscape';
+    let tableZoom = 100;
+    let lastReportList = [];
+
+    function normalizeAsciiDigits(str) {
+      return String(str || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    }
+
+    function normalizeArabic(text) {
+      return String(text || '').toLowerCase()
+        .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+        .replace(/[ً-ْ]/g, '').replace(/\s+/g, ' ').trim();
+    }
+
+    const TITLE_TOKENS = new Set(['د','دكتور','دكتوره','الدكتور','الدكتوره','ا','استاذ','أستاذ','الاستاذ','أ.د','م','مهندس','المهندس','dr','prof','eng']);
+    function stripTitleText(val) {
+      let v = String(val || '').trim();
+      let changed = true;
+      while (changed) {
+        changed = false;
+        let m = v.match(/^(?:[أإا]\s*\.\s*)?د\s*(?:[./]+\s*|\s+)/);
+        if (m) { v = v.slice(m[0].length); changed = true; continue; }
+        m = v.match(/^([^\s./،,-]+)\s*(?:[./]+\s*|\s+)/);
+        if (m && TITLE_TOKENS.has(normalizeArabic(m[1]))) { v = v.slice(m[0].length); changed = true; }
+      }
+      return v.trim();
+    }
+    function stripTitleInput(el) {
+      const before = el.value;
+      const trailing = (before.match(/\s+$/) || [''])[0];
+      const clean = stripTitleText(before);
+      const after = clean ? clean + trailing : '';
+      if (after !== before) el.value = after;
+    }
+
+    function normalizeDateDMY(val) {
+      const raw = normalizeAsciiDigits(String(val || '')).trim();
+      if (!raw) return '';
+      let m = raw.match(/^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/);
+      if (m) return `${parseInt(m[1], 10)}/${parseInt(m[2], 10)}/${m[3]}`;
+      m = raw.match(/^(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})$/);
+      if (m) return `${parseInt(m[3], 10)}/${parseInt(m[2], 10)}/${m[1]}`;
+      return raw;
+    }
+    function finalizeDateInput(el) { el.value = normalizeDateDMY(el.value); }
+    function openDatePickerFor(id) {
+      const picker = document.getElementById(id + 'Picker');
+      if (picker && typeof picker.showPicker === 'function') picker.showPicker();
+      else if (picker) picker.click();
+    }
+    function applyPickerToField(id, isoVal) {
+      const input = document.getElementById(id);
+      if (input && isoVal) input.value = normalizeDateDMY(isoVal);
+    }
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      document.getElementById('toastIcon').className = isError ? 'w-2.5 h-2.5 rounded-full bg-rose-400' : 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+    }
+
+    function loadData() {
+      try {
+        records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        researchersDirectory = JSON.parse(localStorage.getItem(DIRECTORY_KEY) || '{}');
+        if (!Array.isArray(records)) records = [];
+      } catch (e) {
+        console.error(e);
+        records = []; researchersDirectory = {};
+        showToast('تعذر قراءة البيانات المحفوظة', true);
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        localStorage.setItem(DIRECTORY_KEY, JSON.stringify(researchersDirectory));
+      } catch (e) {
+        console.error(e);
+        alert('تعذر حفظ البيانات في المتصفح. احفظ نسخة JSON الآن حتى لا تفقدها.');
+      }
+      updateStats();
+    }
+    function validateDates(start, end) {
+      const parse = v => {
+        const m = String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (!m) return null;
+        const d = new Date(+m[3], +m[2] - 1, +m[1]);
+        return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 ? d : NaN;
+      };
+      const a = start ? parse(start) : null, b = end ? parse(end) : null;
+      if ((start && (a === null || Number.isNaN(a))) || (end && (b === null || Number.isNaN(b)))) {
+        showToast('تاريخ غير صحيح. اكتبه بالصيغة D/M/YYYY', true);
+        return false;
+      }
+      if (a && b && b < a) return confirm('تاريخ الانتهاء يسبق تاريخ البدء. هل تريد الحفظ رغم ذلك؟');
+      return true;
+    }
+
+    function statusFromText(value) {
+      const t = normalizeArabic(value);
+      if (/قيد (الدراسه|المراجعه|الموافقه)|انتظار|لم .*بعد/.test(t)) return 'pending';
+      if (/(غير|لم|عدم) ?(تتم |يتم |تم )?(ال)?(موافق|مقبول|قبول|اعتماد|معتمد)|مرفوض|رفض|معتذر|اعتذار|ملغي|الغاء/.test(t)) return 'rejected';
+      if (/موافق|مقبول|قبول|معتمد|اعتماد|منتهي|مكتمل/.test(t)) return 'approved';
+      return '';
+    }
+    function classifyStatus(r) {
+      return statusFromText(r.status || r.notes) || 'pending';
+    }
+
+    function updateStats() {
+      document.getElementById('statTotal').textContent = records.length;
+      document.getElementById('statApproved').textContent = records.filter(r => classifyStatus(r) === 'approved').length;
+      document.getElementById('statRejected').textContent = records.filter(r => classifyStatus(r) === 'rejected').length;
+      document.getElementById('statPending').textContent = records.filter(r => classifyStatus(r) === 'pending').length;
+    }
+
+    function addResearcherBlock(data = {}) {
+      const container = document.getElementById('researchersContainer');
+      const card = document.createElement('div');
+      card.className = 'researcher-card bg-white border border-purple-200 rounded-xl p-4 shadow-sm space-y-3';
+      card.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+          <span class="researcher-badge text-xs font-extrabold text-purple-800 bg-purple-50 px-2.5 py-0.5 rounded-full">باحث</span>
+          <button type="button" onclick="this.closest('.researcher-card').remove(); refreshResearcherBadges();" class="text-xs text-rose-600 hover:underline font-bold">حذف</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div class="md:col-span-4">
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسم الباحث <span class="text-rose-500">*</span></label>
+            <input type="text" name="researcherName" required value="${escapeHtml(data.researcherName || '')}" oninput="stripTitleInput(this)" placeholder="اسم الباحث بدون لقب..."
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 outline-none" />
+          </div>
+          <div class="md:col-span-4">
+          <label class="block text-xs font-bold text-slate-700 mb-1">صفة الباحث</label>
+          <select name="role" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-purple-500 outline-none">
+            <option value="">— اختر —</option><option value="الباحث الرئيسي" ${data.role === 'الباحث الرئيسي' ? 'selected' : ''}>الباحث الرئيسي</option><option value="عضو الفريق البحثي" ${data.role === 'عضو الفريق البحثي' ? 'selected' : ''}>عضو الفريق البحثي</option>
+          </select>
+        </div>
+        <div class="md:col-span-4">
+            <label class="block text-xs font-bold text-slate-700 mb-1">جهة العمل / القسم</label>
+            <input type="text" name="workplace" value="${escapeHtml(data.workplace || '')}" placeholder="مثال: المركز القومي لبحوث..."
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 outline-none" />
+          </div>
+          <div class="md:col-span-12">
+            <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات</label>
+            <input type="text" name="notes" value="${escapeHtml(data.notes || '')}" placeholder="أي ملاحظات إضافية..."
+              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 outline-none" />
+          </div>
+        </div>
+      `;
+      container.appendChild(card);
+      refreshResearcherBadges();
+    }
+
+    function refreshResearcherBadges() {
+      document.querySelectorAll('#researchersContainer .researcher-card').forEach((card, i) => {
+        const badge = card.querySelector('.researcher-badge');
+        if (badge) badge.textContent = `بيانات الباحث (${i + 1})`;
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function resetForm() {
+      document.getElementById('projectForm').reset();
+      document.getElementById('editIndex').value = '-1';
+      document.getElementById('formTitle').textContent = 'إضافة مشروع بحثي جديد';
+      document.getElementById('formEditHint').classList.add('hidden');
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+      document.getElementById('submitBtnText').textContent = 'حفظ وإضافة للسجل';
+      const container = document.getElementById('researchersContainer');
+      container.innerHTML = '';
+      addResearcherBlock();
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      const base = {
+        projectType: document.getElementById('projectType').value.trim(),
+        projectTitle: document.getElementById('projectTitle').value.trim(),
+        startDate: normalizeDateDMY(document.getElementById('startDate').value),
+        endDate: normalizeDateDMY(document.getElementById('endDate').value),
+        fundingBody: document.getElementById('fundingBody').value.trim(),
+        country: document.getElementById('country').value.trim(),
+        budget: document.getElementById('budget').value.trim(),
+        status: document.getElementById('projectStatus').value.trim(),
+        projectNumber: document.getElementById('projectNumber').value.trim().toUpperCase(),
+      };
+      const cards = document.querySelectorAll('#researchersContainer .researcher-card');
+      if (!base.projectTitle || !base.fundingBody) return showToast('يرجى إدخال عنوان المشروع والجهة الممولة', true);
+      if (!validateDates(base.startDate, base.endDate)) return;
+      let added = 0;
+      cards.forEach(card => {
+        const name = stripTitleText(card.querySelector('[name="researcherName"]').value);
+        if (!name) return;
+        const wp = card.querySelector('[name="workplace"]').value.trim();
+        if (wp) researchersDirectory[name] = wp;
+        records.push({
+          id: 'rp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+          ...base,
+          researcherName: name,
+          role: card.querySelector('[name="role"]').value,
+          workplace: wp,
+          notes: card.querySelector('[name="notes"]').value.trim(),
+        });
+        added++;
+      });
+      if (!added) return showToast('يرجى إدخال اسم باحث واحد على الأقل', true);
+      saveData();
+      resetForm();
+      renderTable();
+      showToast(`تم حفظ ${added} سجل بنجاح`);
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('recordsTableBody');
+      const query = normalizeArabic(document.getElementById('searchInput').value);
+      const field = document.getElementById('searchFieldSelect').value;
+
+      const filtered = records.map((r, idx) => ({ r, idx })).filter(({ r }) => {
+        if (!query) return true;
+        if (field === 'all') return normalizeArabic(Object.entries(r).filter(([k]) => !['id', 'procedure', 'decision'].includes(k)).map(([, v]) => v).join(' ')).includes(query);
+        return normalizeArabic(r[field] || '').includes(query);
+      });
+
+      document.getElementById('filteredCountBadge').textContent = `${filtered.length} سجل`;
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="15" class="py-10 text-center text-slate-400 font-semibold">لا توجد مشاريع بحثية مسجلة مطابقة للبحث</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(({ r, idx }, i) => `
+        <tr class="${i % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} hover:bg-purple-50/40 transition">
+          <td class="py-2.5 px-3 text-center font-bold border-l border-slate-200">${i + 1}</td>
+          <td class="py-2.5 px-3 border-l border-slate-200">${escapeHtml(r.projectType)}</td>
+          <td class="py-2.5 px-3 border-l border-slate-200 font-bold text-slate-900">${escapeHtml(r.projectTitle)}</td>
+          <td class="py-2.5 px-3 border-l border-slate-200 text-center" dir="ltr">${escapeHtml(r.startDate)}</td>
+          <td class="py-2.5 px-3 border-l border-slate-200 text-center" dir="ltr">${escapeHtml(r.endDate)}</td>
+          <td class="py-2.5 px-3 border-l border-slate-200">${escapeHtml(r.fundingBody)}</td>
+          <td class="py-2.5 px-3 border-l border-slate-200">${escapeHtml(r.country)}</td>
+          <td class="py-2.5 px-3 border-l border-slate-200 text-center">${escapeHtml(r.budget)}</td>
+          <td class="py-2.5 px-3 border-l border-slate-200 text-center font-bold">${escapeHtml(r.status)}</td>
+          <td class="py-2.5 px-3 border-l border-slate-200 text-center font-bold text-purple-700">${escapeHtml(r.projectNumber)}</td>
+          <td class="py-2.5 px-3 border-l border-slate-200 font-semibold">${escapeHtml(r.researcherName)}</td>
+          <td class="py-2.5 px-3 border-l border-slate-200 text-center">${escapeHtml(r.role)}</td>
+          <td class="py-2.5 px-3 border-l border-slate-200">${escapeHtml(r.workplace)}</td>
+          <td class="py-2.5 px-3 border-l border-slate-200">${escapeHtml(r.notes)}</td>
+          <td class="py-2.5 px-3 text-center space-x-1 space-x-reverse whitespace-nowrap">
+            <button onclick="openQuickEdit(${idx})" class="bg-amber-100 hover:bg-amber-200 text-amber-900 px-2.5 py-1 rounded text-xs font-bold">تعديل</button>
+            <button onclick="deleteRecord(${idx})" class="bg-rose-100 hover:bg-rose-200 text-rose-800 px-2.5 py-1 rounded text-xs font-bold">حذف</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openQuickEdit(idx) {
+      const r = records[idx];
+      if (!r) return;
+      document.getElementById('qeIndex').value = idx;
+      document.getElementById('qeProjectType').value = r.projectType || '';
+      document.getElementById('qeCountry').value = r.country || '';
+      document.getElementById('qeBudget').value = r.budget || '';
+      document.getElementById('qeStatus').value = r.status || '';
+      document.getElementById('qeProjectTitle').value = r.projectTitle || '';
+      document.getElementById('qeStartDate').value = r.startDate || '';
+      document.getElementById('qeEndDate').value = r.endDate || '';
+      document.getElementById('qeFundingBody').value = r.fundingBody || '';
+      document.getElementById('qeProjectNumber').value = r.projectNumber || '';
+      document.getElementById('qeResearcherName').value = r.researcherName || '';
+      document.getElementById('qeRole').value = r.role || '';
+      document.getElementById('qeWorkplace').value = r.workplace || '';
+      document.getElementById('qeNotes').value = r.notes || '';
+      document.getElementById('quickEditModal').classList.remove('hidden');
+    }
+    function closeQuickEditModal() { document.getElementById('quickEditModal').classList.add('hidden'); }
+    function saveQuickEdit(e) {
+      e.preventDefault();
+      const idx = parseInt(document.getElementById('qeIndex').value, 10);
+      if (!records[idx]) return;
+      const qeStart = normalizeDateDMY(document.getElementById('qeStartDate').value);
+      const qeEnd = normalizeDateDMY(document.getElementById('qeEndDate').value);
+      if (!document.getElementById('qeProjectTitle').value.trim() || !stripTitleText(document.getElementById('qeResearcherName').value)) {
+        return showToast('عنوان المشروع واسم الباحث مطلوبان', true);
+      }
+      const old = records[idx];
+      // التواريخ المستوردة بصيغة نصية لا تمنع حفظ بقية الحقول
+      if ((qeStart !== old.startDate || qeEnd !== old.endDate) && !validateDates(qeStart, qeEnd)) return;
+      records[idx] = {
+        ...records[idx],
+        projectType: document.getElementById('qeProjectType').value.trim(),
+        country: document.getElementById('qeCountry').value.trim(),
+        budget: document.getElementById('qeBudget').value.trim(),
+        status: document.getElementById('qeStatus').value.trim(),
+        projectTitle: document.getElementById('qeProjectTitle').value.trim(),
+        startDate: normalizeDateDMY(document.getElementById('qeStartDate').value),
+        endDate: normalizeDateDMY(document.getElementById('qeEndDate').value),
+        fundingBody: document.getElementById('qeFundingBody').value.trim(),
+        projectNumber: document.getElementById('qeProjectNumber').value.trim().toUpperCase(),
+        researcherName: stripTitleText(document.getElementById('qeResearcherName').value),
+        role: document.getElementById('qeRole').value,
+        workplace: document.getElementById('qeWorkplace').value.trim(),
+        notes: document.getElementById('qeNotes').value.trim(),
+      };
+      saveData(); renderTable(); closeQuickEditModal(); showToast('تم تحديث السجل بنجاح');
+    }
+
+    function deleteRecord(idx) {
+      if (!confirm('هل أنت متأكد من حذف هذا المشروع البحثي؟')) return;
+      records.splice(idx, 1);
+      saveData(); renderTable(); showToast('تم حذف السجل');
+    }
+    function clearAllRecords() {
+      if (!confirm('هل أنت متأكد من مسح جميع سجلات المشاريع البحثية؟')) return;
+      records = [];
+      saveData(); renderTable(); showToast('تم مسح جميع السجلات');
+    }
+
+    function adjustTableZoom(delta) {
+      tableZoom = Math.min(140, Math.max(70, tableZoom + delta));
+      document.getElementById('tblZoomLabel').textContent = tableZoom + '%';
+      document.getElementById('recordsTableScrollWrap').style.zoom = (tableZoom / 100);
+    }
+    function resetTableZoom() { tableZoom = 100; adjustTableZoom(0); }
+    function toggleTableFullView() {
+      const sec = document.getElementById('recordsTableSection');
+      sec.classList.toggle('table-expanded');
+      document.getElementById('toggleTableExpandText').textContent = sec.classList.contains('table-expanded') ? 'إنهاء ملء الشاشة' : 'تكبير الجدول (ملء الشاشة)';
+    }
+
+    function openReportModal() { document.getElementById('reportModal').classList.remove('hidden'); generateReportContent(); }
+    function closeReportModal() { document.getElementById('reportModal').classList.add('hidden'); }
+    function toggleReportFullView() { document.getElementById('reportModal').classList.toggle('report-expanded'); }
+    function togglePrintOrientation() {
+      printOrientation = printOrientation === 'landscape' ? 'portrait' : 'landscape';
+      document.getElementById('dynamicPrintPageStyle').textContent = `@media print { @page { size: A4 ${printOrientation}; margin: 8mm; } }`;
+      document.getElementById('orientationToggleBtn').textContent = printOrientation === 'landscape' ? 'اتجاه الطباعة: أفقي (Landscape)' : 'اتجاه الطباعة: عمودي (Portrait)';
+    }
+
+    function generateReportContent() {
+      const title = document.getElementById('repTitleInput').value.trim() || 'تقرير المشاريع البحثية';
+      const fProj = normalizeArabic(document.getElementById('repFilterProject').value);
+      const fRes = normalizeArabic(document.getElementById('repFilterResearcher').value);
+      const fStatus = document.getElementById('repFilterStatus').value;
+
+      const list = records.filter(r => {
+        if (fProj && !normalizeArabic(r.projectNumber).includes(fProj)) return false;
+        if (fRes && !normalizeArabic(r.researcherName).includes(fRes)) return false;
+        if (fStatus && classifyStatus(r) !== fStatus) return false;
+        return true;
+      });
+
+      lastReportList = list;
+      const rowsHtml = list.map((r, i) => `
+        <tr>
+          <td class="border border-slate-400 p-1.5 text-center">${i + 1}</td>
+          <td class="border border-slate-400 p-1.5">${escapeHtml(r.projectType)}</td>
+          <td class="border border-slate-400 p-1.5 font-bold">${escapeHtml(r.projectTitle)}</td>
+          <td class="border border-slate-400 p-1.5 text-center" dir="ltr">${escapeHtml(r.startDate)}</td>
+          <td class="border border-slate-400 p-1.5 text-center" dir="ltr">${escapeHtml(r.endDate)}</td>
+          <td class="border border-slate-400 p-1.5">${escapeHtml(r.fundingBody)}</td>
+          <td class="border border-slate-400 p-1.5">${escapeHtml(r.country)}</td>
+          <td class="border border-slate-400 p-1.5 text-center">${escapeHtml(r.budget)}</td>
+          <td class="border border-slate-400 p-1.5 text-center">${escapeHtml(r.status)}</td>
+          <td class="border border-slate-400 p-1.5 text-center">${escapeHtml(r.projectNumber)}</td>
+          <td class="border border-slate-400 p-1.5">${escapeHtml(r.researcherName)}</td>
+          <td class="border border-slate-400 p-1.5 text-center">${escapeHtml(r.role)}</td>
+          <td class="border border-slate-400 p-1.5">${escapeHtml(r.workplace)}</td>
+          <td class="border border-slate-400 p-1.5">${escapeHtml(r.notes)}</td>
+        </tr>
+      `).join('') || `<tr><td colspan="14" class="p-4 text-center text-slate-400">لا توجد سجلات مطابقة</td></tr>`;
+
+      document.getElementById('reportPrintArea').innerHTML = `
+        <div class="border border-slate-800 mb-3">
+          <div class="bg-slate-800 text-white text-center py-2 font-extrabold text-lg">${escapeHtml(title)}</div>
+          <div class="bg-slate-200 text-slate-800 text-center py-1 text-xs font-bold">إجمالي السجلات بالتقرير: ${list.length}</div>
+        </div>
+        <div class="excel-sheet-wrapper overflow-x-auto">
+          <table class="w-full border-collapse text-xs text-right">
+            <thead>
+              <tr class="bg-slate-900 text-white">
+                <th class="border border-slate-700 p-2">#</th>
+                <th class="border border-slate-700 p-2">نوع المشروع</th>
+                <th class="border border-slate-700 p-2">عنوان المشروع</th>
+                <th class="border border-slate-700 p-2">تاريخ البدء</th>
+                <th class="border border-slate-700 p-2">تاريخ الانتهاء</th>
+                <th class="border border-slate-700 p-2">الجهة الممولة</th>
+                <th class="border border-slate-700 p-2">الدولة</th>
+                <th class="border border-slate-700 p-2">ميزانية المشروع</th>
+              <th class="border border-slate-700 p-2">حالة المشروع</th>
+                <th class="border border-slate-700 p-2">رقم المشروع</th>
+                <th class="border border-slate-700 p-2">اسم الباحث</th>
+                <th class="border border-slate-700 p-2">صفة الباحث</th>
+                <th class="border border-slate-700 p-2">جهة العمل</th>
+                <th class="border border-slate-700 p-2">ملاحظات</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    async function exportToExcel(list = records) {
+      if (!list.length) return showToast('لا توجد بيانات للتصدير', true);
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('المشاريع البحثية', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
+      ws.addRow(HEADERS);
+      list.forEach(r => ws.addRow([
+        r.projectType, r.projectTitle, r.startDate, r.endDate,
+        r.fundingBody, r.country, r.budget, r.status, r.projectNumber, r.researcherName,
+        r.role, r.workplace, r.notes
+      ]));
+      [22, 45, 14, 14, 30, 16, 20, 18, 18, 28, 20, 30, 28].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+      ws.eachRow(row => row.eachCell({ includeEmpty: true }, cell => {
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+      }));
+      ws.getRow(1).eachCell(cell => {
+        cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4C1D95' } };
+      });
+      ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+      const buf = await wb.xlsx.writeBuffer();
+      downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+        `بيان_المشاريع_البحثية_${new Date().toISOString().slice(0,10)}.xlsx`);
+      showToast('تم تصدير ملف Excel بنجاح');
+    }
+
+    function exportTableToWord() {
+      if (!records.length) return showToast('لا توجد بيانات للتصدير', true);
+      const rows = records.map((r, i) => `
+        <tr><td>${i+1}</td><td>${escapeHtml(r.projectType)}</td><td>${escapeHtml(r.projectTitle)}</td>
+        <td>${escapeHtml(r.startDate)}</td><td>${escapeHtml(r.endDate)}</td><td>${escapeHtml(r.fundingBody)}</td>
+        <td>${escapeHtml(r.country)}</td><td>${escapeHtml(r.budget)}</td><td>${escapeHtml(r.status)}</td><td>${escapeHtml(r.projectNumber)}</td><td>${escapeHtml(r.researcherName)}</td><td>${escapeHtml(r.role)}</td><td>${escapeHtml(r.workplace)}</td>
+        <td>${escapeHtml(r.notes)}</td></tr>
+      `).join('');
+      const html = `<html dir="rtl"><head><meta charset="utf-8"><style>@page Section1{size:29.7cm 21cm;mso-page-orientation:landscape;margin:1cm;}div.Section1{page:Section1;}table{font-size:9pt;width:100%;border-collapse:collapse;font-family:Cairo,Arial;}th,td{border:1px solid #333;padding:6px;text-align:right;}th{background:#4c1d95;color:#fff;}</style></head><body><div class="Section1"><h2 style="text-align:center;">بيان المشاريع البحثية</h2><table dir="rtl"><thead><tr><th>#</th><th>نوع المشروع</th><th>عنوان المشروع</th><th>تاريخ البدء</th><th>تاريخ الانتهاء</th><th>الجهة الممولة</th><th>الدولة</th><th>ميزانية المشروع</th><th>حالة المشروع</th><th>رقم المشروع</th><th>اسم الباحث</th><th>صفة الباحث</th><th>جهة العمل</th><th>ملاحظات</th></tr></thead><tbody>${rows}</tbody></table></div></body></html>`;
+      const blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+      downloadBlob(blob, `بيان_المشاريع_البحثية_${new Date().toISOString().slice(0,10)}.doc`);
+      showToast('تم تصدير ملف Word بنجاح');
+    }
+
+    function excelDate(v) {
+      if (typeof v === 'number') {
+        const d = XLSX.SSF.parse_date_code(v);
+        if (d) return `${d.d}/${d.m}/${d.y}`;
+      }
+      return normalizeDateDMY(v);
+    }
+    function importExcel(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+          let added = 0;
+          rows.forEach(raw => {
+            const row = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k.trim(), v]));
+            const text = (...keys) => String(keys.map(k => row[k]).find(v => v !== undefined && v !== '') ?? '').trim();
+            const projectTitle = text('عنوان المشروع البحثي', 'عنوان المشروع');
+            const researcherName = stripTitleText(text('اسم الباحث'));
+            if (!projectTitle && !researcherName) return;
+            records.push({
+              id: 'rp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+              projectType: text('نوع المشروع'),
+              projectTitle,
+              startDate: excelDate(row['تاريخ البدء'] ?? ''),
+              endDate: excelDate(row['تاريخ الانتهاء'] ?? ''),
+              fundingBody: text('الجهة الممولة'),
+              country: text('الدولة'),
+              budget: text('ميزانية المشروع', 'الميزانية'),
+              status: text('حالة المشروع'),
+              projectNumber: text('رقم المشروع').toUpperCase(),
+              researcherName,
+              role: text('صفة الباحث'),
+              workplace: text('جهة العمل'),
+              notes: text('ملاحظات')
+            });
+            added++;
+          });
+          if (!added) return showToast('لم يتم العثور على سجلات. تأكد من عناوين الأعمدة', true);
+          saveData(); renderTable(); showToast(`تم استيراد ${added} سجل من Excel`);
+        } catch (err) {
+          console.error(err);
+          showToast('تعذر قراءة ملف Excel', true);
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportBackupJson() {
+      const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), records, researchersDirectory }, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, `نسخة_احتياطية_المشاريع_البحثية_${new Date().toISOString().slice(0,10)}.json`);
+      showToast('تم حفظ نسخة JSON الاحتياطية');
+    }
+
+    function importBackupJson(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!Array.isArray(parsed.records)) return showToast('ملف JSON غير صالح', true);
+          if (!confirm(`سيتم استبدال السجلات الحالية (${records.length}) بسجلات النسخة (${parsed.records.length}). هل تريد المتابعة؟`)) { e.target.value = ''; return; }
+          records = parsed.records.filter(Boolean);
+          researchersDirectory = parsed.researchersDirectory || {};
+          saveData(); renderTable(); showToast(`تمت استعادة ${records.length} سجل`);
+        } catch { showToast('خطأ في قراءة ملف JSON', true); }
+        e.target.value = '';
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      resetForm();
+      renderTable();
+      updateStats();
+    });
+  </script>
+</body>
+</html>
